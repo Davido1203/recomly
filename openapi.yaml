@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info:
+  title: Recommendy API
+  version: "1.0.0"
+servers:
+  - url: http://localhost:4000
+paths:
+  /auth/login:
+    post:
+      summary: Login (dev)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: OK }
+  /recommendations:
+    post:
+      summary: Create recommendation
+      responses:
+        '201': { description: Created }
+  /scan/claim:
+    post:
+      summary: Guest claim (shows staff code)
+      responses:
+        '201': { description: Claimed }
+  /scan/confirm-code:
+    post:
+      summary: Merchant confirm by staff code
+      responses:
+        '200': { description: Confirmed }

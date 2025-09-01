@@ -1,0 +1,191 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  MERCHANT
+  ADMIN
+}
+
+enum RecommendationStatus {
+  POSTED
+  CLAIMED
+  CONFIRMED
+}
+
+enum RewardStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  PAID
+  REJECTED
+}
+
+enum PackageSource {
+  free
+  stripe
+}
+
+model User {
+  id              String            @id @default(cuid())
+  email           String            @unique
+  name            String?
+  role            Role              @default(USER)
+  provider        String?
+  createdAt       DateTime          @default(now())
+
+  profile         Profile?
+  recommendations Recommendation[]
+  rewards         Reward[]
+  payoutRequests  PayoutRequest[]
+  restaurants     Restaurant[]      @relation("OwnerRestaurants")
+}
+
+model Profile {
+  userId       String  @id
+  payoutWallet String?
+  isBlocked    Boolean @default(false)
+
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Restaurant {
+  id               String           @id @default(cuid())
+  placeId          String           @unique
+  name             String
+  address          String
+  tz               String?
+  openingHoursJson Json?
+  createdAt        DateTime         @default(now())
+
+  ownerUserId      String?
+  owner            User?            @relation("OwnerRestaurants", fields: [ownerUserId], references: [id])
+
+  packages         Package[]
+  recommendations  Recommendation[]
+  tables           Table[]
+
+  @@index([ownerUserId])
+  @@index([placeId])
+}
+
+model Package {
+  id           String         @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  period       DateTime?
+  quota        Int
+  used         Int            @default(0)
+  source       PackageSource
+  createdAt    DateTime       @default(now())
+
+  @@index([restaurantId, period])
+}
+
+model Recommendation {
+  id            String                @id @default(cuid())
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  restaurantId  String
+  restaurant    Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  note          String?
+  referralId    String                @unique
+  status        RecommendationStatus  @default(POSTED)
+  createdAt     DateTime              @default(now())
+
+  scan          Scan?
+  rewards       Reward[]
+  
+  @@index([userId, restaurantId])
+}
+
+model Scan {
+  id                   String          @id @default(cuid())
+  recommendationId     String          @unique
+  recommendation       Recommendation  @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+
+  deviceHash           String
+  ip                   String?
+  geoHash              String?
+  claimedAt            DateTime        @default(now())
+  confirmedAt          DateTime?
+
+  staffCode            String?
+  staffCodeExpiresAt   DateTime?
+
+  staffId              String?
+  tableId              String?
+  table                Table?          @relation(fields: [tableId], references: [id])
+
+  @@index([claimedAt])
+  @@index([staffCode])
+}
+
+model Reward {
+  id               String          @id @default(cuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  recommendationId String
+  recommendation   Recommendation  @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+
+  amountCents      Int             @default(700)
+  status           RewardStatus    @default(PENDING)
+  createdAt        DateTime        @default(now())
+  paidAt           DateTime?
+
+  @@index([userId, status])
+}
+
+model PayoutRequest {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amountCents  Int
+  status       PayoutStatus  @default(REQUESTED)
+  createdAt    DateTime      @default(now())
+  paidAt       DateTime?
+
+  @@index([userId, status])
+}
+
+model Table {
+  id            String      @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  label         String?
+  qrid          String      @unique
+  staffPinHash  String?
+  createdAt     DateTime    @default(now())
+
+  scans         Scan[]
+
+  @@index([restaurantId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actor      String
+  entity     String
+  action     String
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entity, createdAt])
+}
